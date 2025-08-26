@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JTHMAP SMU Chapter POS System</title>
+<style>
+:root{
+  --bg1:#081024; --bg2:#0f1a36; --card:#fff; --muted:#586077; --accent:#2563eb; --accent2:#7c3aed; --success:#16a34a; --danger:#dc2626; --surface:#f4f7fb; --receipt-width:240px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--surface);color:#0b1020}
+.header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(90deg,var(--bg1),var(--bg2));color:#fff;box-shadow:0 6px 30px rgba(2,6,23,.12)}
+.header img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#fff;}
+.header h1{margin:0;font-size:18px}
+.header #whoami{margin-left:auto;font-size:13px}
+.logout-btn{background:#ef4444;border:0;color:#fff;padding:8px 10px;border-radius:8px;cursor:pointer;display:none}
+
+/* nav */
+nav{display:none;background:#0e1526;color:#e5e7eb;padding:8px 12px;gap:8px;align-items:center;position:sticky;top:68px;z-index:45;flex-wrap:wrap}
+nav button{background:transparent;border:0;color:#dbeafe;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+nav button.active, nav button:hover{background:#1f2937;color:#fff}
+nav .spacer{flex:1}
+
+/* layout */
+.wrap{padding:18px;max-width:1200px;margin:0 auto}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:var(--card);border-radius:12px;padding:14px;border:1px solid rgba(15,23,42,.04);box-shadow:0 12px 30px rgba(2,6,23,.03)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+input,select,textarea,button{font-family:inherit}
+input,select,textarea{padding:10px;border-radius:10px;border:1px solid #e6eef8;background:#fff;font-size:14px}
+.btn{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border:0;padding:9px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+.btn.secondary{background:#eef2ff;color:#0b1220}
+.btn.ghost{background:transparent;border:1px solid #cbd5e1;color:#0b1020}
+.btn.danger{background:var(--danger)}
+.btn.success{background:var(--success)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:12px}
+.product{border-radius:10px;padding:10px;border:1px solid rgba(15,23,42,.03);background:#fff;display:flex;flex-direction:column;gap:8px}
+.product h4{margin:0;font-size:15px}
+.price{color:var(--success);font-weight:800}
+.table-wrap{overflow:auto;border-radius:10px}
+
+/* login premium */
+.login-outer{display:flex;justify-content:center;align-items:center;min-height:70vh}
+.login-card{width:420px;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(2,6,23,.25);display:flex}
+.login-left{background:linear-gradient(180deg,var(--bg1),var(--bg2));color:#fff;padding:24px;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.login-left img{width:80px;height:80px;border-radius:12px;margin-bottom:12px}
+.login-left h2{margin:0;font-size:20px}
+.login-left p{opacity:.9;font-size:13px;margin-top:8px;text-align:center}
+.login-right{background:#fff;padding:20px;flex:1}
+.login-right h3{margin:0 0 12px}
+.login-right label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+.login-right .muted{color:var(--muted);font-size:12px}
+
+/* receipt preview */
+.receipt-wrap{display:flex;justify-content:center;margin-top:12px}
+.receipt{width:var(--receipt-width);max-width:100%;background:#fff;border:1px dashed #222;padding:12px;margin:12px auto;border-radius:8px;box-shadow:0 6px 14px rgba(0,0,0,0.06);text-align:center;position:relative}
+.receipt h2{font-size:14px;margin:6px 0}
+.hr{border-top:1px dashed #777;margin:8px 0}
+.center{text-align:center}
+.small{font-size:11px;color:#444}
+.muted{color:var(--muted);font-size:13px}
+.status-duplicate{color:#b91c1c;font-weight:800}
+
+/* tables */
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid #eef2f7;text-align:left;font-size:14px}
+
+/* responsive */
+@media (max-width:900px){ .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))} .receipt{width:220px} .login-card{width:100%;flex-direction:column} .login-left{padding:18px} }
+@media print{
+  @page{size:auto;margin:3mm}
+  body *{visibility:hidden}
+  .printable, .printable *{visibility:visible}
+  .printable{position:fixed;left:50%;transform:translateX(-50%);top:0;width:var(--receipt-width)}
+}
+</style>
+</head>
+<body>
+  <div class="header">
+    <img id="orgLogoHeader" alt="Logo" />
+    <h1>JTHMAP SMU Chapter POS System</h1>
+    <div id="whoami"></div>
+    <button id="logoutBtn" class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <nav id="nav"></nav>
+
+  <div class="wrap">
+   <!-- LOGIN (premium) -->
+    <section id="loginPanel" class="panel active">
+      <div class="login-outer">
+        <div class="login-card">
+          <div class="login-left">
+            <img id="loginLogo" src="" alt="Logo" />
+            <h2>JTHMAP SMU Chapter</h2>
+            <p>Welcome back — sign in to continue to the POS system.</p>
+          </div>
+          <div class="login-right">
+            <h3>Sign In</h3>
+            <label>Username</label>
+            <input id="loginUser" placeholder="Username" autocomplete="username" />
+            <label>Password</label>
+            <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" />
+            <div class="row" style="justify-content:flex-end;margin-top:12px">
+              <button class="btn" onclick="login()">Login</button>
+            </div>
+            <div id="loginError" class="muted" style="margin-top:8px;display:none;color:#b91c1c">Invalid credentials</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ADMIN DASH -->
+    <section id="adminDashboard" class="panel">
+      <div class="card">
+        <h3>Welcome, <span id="currentUserA"></span> (<span id="currentRoleA"></span>)</h3>
+        <div class="row" style="margin-top:12px">
+          <div class="card" style="flex:1 1 220px">Sales Today<br><b>₱ <span id="totalSalesToday">0.00</span></b></div>
+          <div class="card" style="flex:1 1 220px">Transactions<br><b><span id="transactionCount">0</span></b></div>
+          <div class="card" style="flex:1 1 220px">Top Products<br><b><span id="topProducts">N/A</span></b></div>
+          <div class="card" style="flex:1 1 220px">Recent Logins<div id="loginLog" class="muted" style="margin-top:6px">—</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CASHIER DASH -->
+    <section id="cashierDashboard" class="panel">
+      <div class="card">
+        <h3>Welcome, <span id="currentUserC"></span> (<span id="currentRoleC"></span>)</h3>
+        <div class="row" style="margin-top:12px">
+          <div class="card" style="flex:1 1 220px">Sales Today<br><b>₱ <span id="totalSalesTodayC">0.00</span></b></div>
+          <div class="card" style="flex:1 1 220px">Transactions<br><b><span id="transactionCountC">0</span></b></div>
+          <div class="card" style="flex:1 1 220px">Top Products<br><b><span id="topProductsC">N/A</span></b></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- POS -->
+    <section id="posPanel" class="panel">
+      <div class="card row" style="align-items:flex-start">
+        <div style="flex:2">
+          <div class="row">
+            <input id="productSearch" placeholder="Search products..." oninput="renderPOSProducts()" />
+            <button class="btn secondary" onclick="renderPOSProducts(true)">Show All</button>
+          </div>
+          <div id="posProducts" class="grid" style="margin-top:12px"></div>
+
+          <div class="card" style="margin-top:14px">
+            <h4>Recent Transactions</h4>
+            <div class="table-wrap">
+              <table id="salesTableSmall" style="width:100%"><thead><tr><th>#</th><th>Date</th><th>User</th><th>Total</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:1">
+          <h3>Cart</h3>
+          <div class="table-wrap">
+            <table style="width:100%"><thead><tr><th style="width:50%">Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+            <tbody id="cartBody"></tbody>
+            <tfoot><tr><td colspan="3">Subtotal</td><td colspan="2">₱ <span id="subtotal">0.00</span></td></tr></tfoot></table>
+          </div>
+
+          <div style="margin-top:10px">
+            <label>Payment Method</label>
+            <select id="paymentMethod" onchange="togglePaymentInputs()">
+              <option value="cash">Cash</option>
+              <option value="gcash">GCash</option>
+              <option value="rfid">RFID Wallet</option>
+            </select>
+            <div id="cashWrap">
+              <label>Cash Tendered</label>
+              <input id="cashAmount" type="number" placeholder="0.00" oninput="updateChange()" />
+              <div>Change: ₱ <b id="change">0.00</b></div>
+            </div>
+            <div id="gcashWrap" style="display:none">
+              <label>GCash Reference #</label>
+              <input id="gcashRef" placeholder="Ref #" />
+            </div>
+            <div id="rfidWrap" style="display:none">
+              <label>RFID / Student ID</label>
+              <input id="rfidPayId" placeholder="Scan or type RFID" oninput="lookupRFIDAvail()" />
+              <div class="muted">Available: ₱ <span id="rfidAvail">0.00</span></div>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:space-between;margin-top:12px">
+            <button class="btn secondary" onclick="resetOrder(true)">New Order</button>
+            <div style="display:flex;gap:8px">
+              <button class="btn" onclick="checkout()">Set Payment & Print</button>
+            </div>
+          </div>
+
+          <div id="receiptPreviewWrap" style="margin-top:12px" class="receipt-wrap">
+            <div id="receiptPreview" class="receipt" style="display:none"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SALES -->
+    <section id="salesPanel" class="panel">
+      <div class="card table-wrap">
+        <div class="row" style="justify-content:space-between;align-items:end">
+          <div>
+            <h3 style="margin:0 0 8px">Sales Records</h3>
+            <small class="muted">Transactions are shown here. Reprint requires admin credentials when requested by a cashier.</small>
+          </div>
+          <div class="row">
+            <div><label>From</label><input id="salesFrom" type="date" /></div>
+            <div><label>To</label><input id="salesTo" type="date" /></div>
+            <button class="btn ghost" onclick="loadSales()">Filter</button>
+            <button class="btn" onclick="exportSalesCSV()">Export CSV</button>
+          </div>
+        </div>
+        <table id="salesTable" style="width:100%"><thead><tr><th>#</th><th>Date & Time</th><th>Cashier</th><th>Method</th><th>Total</th><th>Ref</th><th>Actions</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section id="productsPanel" class="panel">
+      <div class="card">
+        <h3>Products (Admin)</h3>
+        <div class="row">
+          <div style="flex:2"><label>Product name</label><input id="prodName" placeholder="Product name"/></div>
+          <div style="flex:1"><label>Price</label><input id="prodPrice" type="number" placeholder="Price"/></div>
+          <div style="align-self:flex-end"><button class="btn" onclick="addProduct()">Add</button></div>
+        </div>
+        <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Name</th><th>Price</th><th></th></tr></thead><tbody id="productBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- WALLET (Top-up & Balance Check & Registration) -->
+    <section id="walletPanel" class="panel">
+      <div class="card row" style="align-items:flex-start">
+        <div style="flex:1">
+          <h3>Top-up Wallet</h3>
+          <label>Customer RFID / ID</label>
+          <input id="topRFID" placeholder="RFID / Customer ID" oninput="lookupTopupMember()" />
+          <div id="topUserBox" class="muted" style="margin-top:6px">—</div>
+
+          <div class="row" style="margin-top:8px">
+            <button class="btn ghost" onclick="setTopup(50)">₱50</button>
+            <button class="btn ghost" onclick="setTopup(100)">₱100</button>
+            <button class="btn ghost" onclick="setTopup(150)">₱150</button>
+            <button class="btn ghost" onclick="setTopup(200)">₱200</button>
+            <input id="topManual" type="number" placeholder="Manual" style="max-width:140px" />
+            <select id="topMethod" style="max-width:140px"><option value="cash">Cash</option><option value="gcash">GCash</option></select>
+            <button class="btn success" onclick="commitTopup()">Top-up & Print</button>
+          </div>
+
+          <h3 style="margin-top:12px">Register RFID (if not yet registered)</h3>
+          <label>RFID / Customer ID</label>
+          <input id="regRFID" placeholder="RFID / Customer ID" />
+          <label>Full Name</label>
+          <input id="regName" placeholder="Full Name" />
+          <label>Starting Balance</label>
+          <input id="regBal" type="number" placeholder="Starting Balance" />
+          <div class="row" style="margin-top:8px">
+            <button class="btn" onclick="registerWalletPanel()">Register / Update</button>
+          </div>
+        </div>
+
+        <div style="flex:1">
+          <h3>Balance Check</h3>
+          <label>Enter RFID / Customer ID</label>
+          <input id="checkRFID" placeholder="RFID / Customer ID" oninput="renderBalanceCheck()" />
+          <div id="balanceInfo" style="margin-top:10px;font-weight:700">—</div>
+          <h4 style="margin-top:12px">Wallet Transactions (last 5)</h4>
+          <pre id="walletTxs" class="muted">—</pre>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3>All Wallets (Admin)</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>#</th><th>RFID</th><th>Name</th><th>Balance</th><th>Actions</th></tr></thead><tbody id="walletTableBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settingsPanel" class="panel">
+      <div class="card">
+        <h3>Organization & Settings</h3>
+        <div class="row">
+          <div style="flex:2; min-width:260px">
+            <label>Organization Name</label><input id="orgName" placeholder="Organization Name"/>
+            <label>Address</label><input id="orgAddress" placeholder="Address"/>
+            <label>Facebook Link</label><input id="orgFB" placeholder="Facebook Link"/>
+            <div class="row" style="margin-top:8px">
+              <input type="file" id="orgLogo" accept="image/*" />
+              <select id="paperSize"><option value="58mm">Receipt width: 58mm</option><option value="80mm">Receipt width: 80mm</option></select>
+              <button class="btn" onclick="saveOrg()">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3>User Management (Admin Only)</h3>
+        <div class="row">
+          <div style="flex:1">
+            <label>Username</label>
+            <input id="newUser" placeholder="Username" />
+          </div>
+          <div style="flex:1">
+            <label>Password</label>
+            <input id="newPass" type="password" placeholder="Password" />
+          </div>
+          <div style="flex:1">
+            <label>Role</label>
+            <select id="newRole">
+              <option value="cashier">Cashier</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div style="align-self:flex-end">
+            <button class="btn" onclick="addUser()">Add User</button>
+          </div>
+        </div>
+        
+        <div style="margin-top:12px">
+          <h4>Current Users</h4>
+          <ul id="userList" style="list-style:none;padding:0;margin:0"></ul>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- end wrap -->
+
+<script>
+/* ========== Local Storage Keys and Seeds ========== */
+const LS = { users:'jth_users', products:'jth_products', sales:'jth_sales', wallets:'jth_wallets', org:'jth_org', walletTx:'jth_wallet_tx', reprints:'jth_reprints', logins:'jth_logins', receipt:'jth_receipt' };
+
+// Seed admins always if missing — but do not display them in UI lists
+(function seedAdmins() {
+  let users = JSON.parse(localStorage.getItem(LS.users) || '[]');
+  const seeds = [
+    { username:'admin1', password:'pass1234', role:'admin' },
+    { username:'admin2', password:'secure5678', role:'admin' }
+  ];
+  seeds.forEach(s => { if(!users.find(u=>u.username===s.username)) users.push(s); });
+  localStorage.setItem(LS.users, JSON.stringify(users));
+})();
+
+// ensure other storages exist
+if(!localStorage.getItem(LS.products)) localStorage.setItem(LS.products, JSON.stringify([{name:'Sample Coffee',price:50},{name:'Sample Snack',price:35}]));
+if(!localStorage.getItem(LS.sales)) localStorage.setItem(LS.sales, JSON.stringify([]));
+if(!localStorage.getItem(LS.wallets)) localStorage.setItem(LS.wallets, JSON.stringify([]));
+if(!localStorage.getItem(LS.walletTx)) localStorage.setItem(LS.walletTx, JSON.stringify([]));
+if(!localStorage.getItem(LS.logins)) localStorage.setItem(LS.logins, JSON.stringify([]));
+if(!localStorage.getItem(LS.reprints)) localStorage.setItem(LS.reprints, JSON.stringify([]));
+if(!localStorage.getItem(LS.org)) localStorage.setItem(LS.org, JSON.stringify({name:'JTHMAP SMU Chapter',address:'',fb:'',logo:'',paper:'58mm'}));
+if(!localStorage.getItem(LS.receipt)) localStorage.setItem(LS.receipt, '1000');
+
+/* ========== Small Helpers ========== */
+const get = k => JSON.parse(localStorage.getItem(k) || '[]');
+const set = (k,v) => localStorage.setItem(k, JSON.stringify(v));
+const fmt = n => (Number(n)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const org = () => JSON.parse(localStorage.getItem(LS.org) || '{}');
+
+let currentUser = null;
+let cart = [];
+let pendingTopup = null;
+let lastReceiptHTML = '';
+
+/* ========== UI: Navigation builder (role-based) ========== */
+function buildNav(){
+  const nav = document.getElementById('nav');
+  nav.style.display='flex';
+  nav.innerHTML='';
+  function add(id,label,cond=true){
+    if(!cond) return;
+    const b=document.createElement('button'); 
+    b.textContent=label;
+    b.setAttribute('data-panel', id);
+    b.onclick=()=>showPanel(id);
+    nav.appendChild(b);
+    return b;
+  }
+  const role = currentUser.role;
+  add('adminDashboard','Dashboard', role==='admin');
+  add('cashierDashboard','Dashboard', role==='cashier');
+  add('posPanel','POS', true);
+  add('salesPanel','Sales', true);
+  add('productsPanel','Products', role==='admin');
+  add('walletPanel','Wallet', true);
+  add('settingsPanel','Settings', role==='admin');
+  const spacer=document.createElement('div'); spacer.className='spacer'; nav.appendChild(spacer);
+  const logout = document.createElement('button'); logout.className='logout-btn'; logout.textContent='Logout'; logout.onclick=logoutNow;
+  nav.appendChild(logout);
+  document.getElementById('logoutBtn').style.display='inline-block';
+  document.getElementById('whoami').textContent = `${currentUser.username} (${currentUser.role})`;
+}
+
+/* ========== Auth ========== */
+function login(){
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const users = get(LS.users);
+  const found = users.find(x => x.username === u && x.password === p);
+  if(!found){ document.getElementById('loginError').style.display='block'; return; }
+  currentUser = found;
+  // record login
+  const logs = get(LS.logins);
+  logs.unshift({user:currentUser.username,role:currentUser.role,at:new Date().toLocaleString()});
+  set(LS.logins, logs.slice(0,50));
+  // UI
+  document.getElementById('loginPanel').style.display='none';
+  buildNav();
+  applyHeaderLogo();
+  document.getElementById('loginError').style.display='none';
+  if(currentUser.role==='admin'){
+    document.getElementById('currentUserA').textContent=currentUser.username; document.getElementById('currentRoleA').textContent=currentUser.role; showPanel('adminDashboard');
+  } else {
+    document.getElementById('currentUserC').textContent=currentUser.username; document.getElementById('currentRoleC').textContent=currentUser.role; showPanel('cashierDashboard');
+  }
+  // render data
+  renderProducts(); renderPOSProducts(); loadSales(); refreshDashboards(); renderWallets(); renderUsers();
+}
+function logout(){
+  if(confirm('Logout?')) location.reload();
+}
+function logoutNow(){ 
+  if(confirm('Logout?')) location.reload(); 
+}
+
+/* ========== Org settings/Logo ========= */
+function applyHeaderLogo(){ const o = org(); if(o.logo) { document.getElementById('orgLogoHeader').src = o.logo; document.getElementById('loginLogo').src = o.logo } else { document.getElementById('orgLogoHeader').removeAttribute('src'); document.getElementById('loginLogo').removeAttribute('src') } }
+function saveOrg(){
+  if(currentUser.role!=='admin') return alert('Admins only');
+  const o = org();
+  const out = {...o, name:document.getElementById('orgName').value || o.name, address:document.getElementById('orgAddress').value || o.address, fb:document.getElementById('orgFB').value || o.fb, paper:document.getElementById('paperSize').value || o.paper};
+  const file = document.getElementById('orgLogo').files?.[0];
+  if(file){
+    const r=new FileReader(); r.onload=e=>{ out.logo = e.target.result; localStorage.setItem(LS.org, JSON.stringify(out)); applyHeaderLogo(); alert('Settings saved'); };
+    r.readAsDataURL(file);
+  } else { localStorage.setItem(LS.org, JSON.stringify(out)); applyHeaderLogo(); alert('Settings saved'); }
+}
+
+/* ========== Users management (Admin) ========== */
+function addUser(){
+  if(currentUser.role!=='admin') return alert('Admins only');
+  const u=document.getElementById('newUser')?.value?.trim();
+  const p=document.getElementById('newPass')?.value;
+  const r=document.getElementById('newRole')?.value || 'cashier';
+  if(!u||!p) return alert('Enter username and password');
+  const users = get(LS.users);
+  if(users.some(x=>x.username===u)) return alert('Username exists');
+  users.push({username:u,password:p,role:r}); set(LS.users, users); renderUsers(); document.getElementById('newUser') && (document.getElementById('newUser').value=''); document.getElementById('newPass') && (document.getElementById('newPass').value='');
+}
+function renderUsers(){ const ul=document.getElementById('userList'); if(!ul) return; ul.innerHTML=''; get(LS.users).forEach(u=>{ if(u.username==='admin1' || u.username==='admin2') return; const li=document.createElement('li'); li.textContent = `${u.username} (${u.role})`; ul.appendChild(li); }); }
+
+/* ========== Products (Admin) ========== */
+function addProduct(){ if(currentUser.role!=='admin') return alert('Admins only'); const n=document.getElementById('prodName').value.trim(); const p=parseFloat(document.getElementById('prodPrice').value); if(!n || isNaN(p)) return alert('Enter product and price'); const ps = get(LS.products); ps.push({name:n, price:p}); set(LS.products, ps); document.getElementById('prodName').value=''; document.getElementById('prodPrice').value=''; renderProducts(); renderPOSProducts(); }
+function renderProducts(){ const tbody=document.getElementById('productBody'); if(!tbody) return; tbody.innerHTML=''; get(LS.products).forEach((p,i)=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td><input value="${p.name}" onchange="editProduct(${i},'name',this.value)"/></td><td><input type="number" value="${p.price}" onchange="editProduct(${i},'price',this.value)"/></td><td><button class=\"btn danger\" onclick=\"deleteProduct(${i})\">Delete</button></td>`; tbody.appendChild(tr); }); }
+function editProduct(i,field,val){ const ps=get(LS.products); ps[i][field] = field==='price'?parseFloat(val):val; set(LS.products,ps); renderPOSProducts(); }
+function deleteProduct(i){ const ps=get(LS.products); ps.splice(i,1); set(LS.products,ps); renderProducts(); renderPOSProducts(); }
+
+/* ========== POS & Cart ========= */
+function renderPOSProducts(showAll){ const wrap=document.getElementById('posProducts'); if(!wrap) return; wrap.innerHTML=''; const term=showAll ? '' : (document.getElementById('productSearch')?.value||'').toLowerCase(); if(showAll) document.getElementById('productSearch').value = ''; get(LS.products).filter(p=>!term||p.name.toLowerCase().includes(term)).forEach(p=>{ const card=document.createElement('div'); card.className='product'; card.innerHTML = `<h4>${p.name}</h4><div class=\"price\">₱${fmt(p.price)}</div>`; const btn=document.createElement('button'); btn.className='btn'; btn.textContent='Add'; btn.onclick=()=>addToCart(p); card.appendChild(btn); wrap.appendChild(card); }); }
+function addToCart(p){ const f=cart.find(i=>i.name===p.name); if(f) f.qty++; else cart.push({name:p.name,price:p.price,qty:1}); renderCart(); }
+function changeQty(idx,delta){ cart[idx].qty=Math.max(1, cart[idx].qty+delta); renderCart(); }
+function removeFromCart(idx){ cart.splice(idx,1); renderCart(); }
+function renderCart(){ const body=document.getElementById('cartBody'); if(!body) return; body.innerHTML=''; let subtotal=0; cart.forEach((c,idx)=>{ const line=c.qty*c.price; subtotal+=line; const tr=document.createElement('tr'); tr.innerHTML = `<td>${c.name}</td><td><div class=\"row\"><button class=\"btn secondary\" onclick=\"changeQty(${idx},-1)\">-</button><div style=\"width:36px;text-align:center\">${c.qty}</div><button class=\"btn secondary\" onclick=\"changeQty(${idx},1)\">+</button></div></td><td>₱${fmt(c.price)}</td><td>₱${fmt(line)}</td><td><button class=\"btn ghost\" onclick=\"removeFromCart(${idx})\">Remove</button></td>`; body.appendChild(tr); }); document.getElementById('subtotal').textContent = fmt(subtotal); updateChange(); if(document.getElementById('paymentMethod').value==='rfid') lookupRFIDAvail(); }
+
+/* ========== Payments & Wallet Deduction ========= */
+function togglePaymentInputs(){ const m=document.getElementById('paymentMethod').value; document.getElementById('cashWrap').style.display = m==='cash'?'block':'none'; document.getElementById('gcashWrap').style.display = m==='gcash'?'block':'none'; document.getElementById('rfidWrap').style.display  = m==='rfid'?'block':'none'; updateChange(); if(m==='rfid') lookupRFIDAvail(); }
+function updateChange(){ const m=document.getElementById('paymentMethod').value; const total=parseFloat((document.getElementById('subtotal').textContent||'0').replace(/,/g,''))||0; if(m==='cash'){ const cash=parseFloat(document.getElementById('cashAmount').value)||0; const ch=cash-total; document.getElementById('change').textContent = fmt(isNaN(ch)?0:ch); } else document.getElementById('change').textContent='0.00'; }
+function lookupRFIDAvail(){ const id=(document.getElementById('rfidPayId').value||'').trim(); const w = get(LS.wallets).find(x=>x.rfid===id); document.getElementById('rfidAvail').textContent = fmt(w?.balance||0); }
+
+/* ========== Reset Order (New Order) ========= */
+function resetOrder(confirmNeeded){
+  if(confirmNeeded && cart.length){ if(!confirm('Start a new order? Current cart will be cleared.')) return; }
+  cart = [];
+  renderCart();
+  document.getElementById('paymentMethod').value='cash'; togglePaymentInputs();
+  document.getElementById('cashAmount').value=''; document.getElementById('gcashRef').value=''; document.getElementById('rfidPayId').value='';
+  document.getElementById('receiptPreview').style.display='none';
+  // focus product search
+  const ps = document.getElementById('productSearch'); if(ps) ps.focus();
+}
+
+/* ========== Checkout (with Wallet deduction) ========= */
+function checkout(){
+  if(cart.length===0) return alert('Cart is empty');
+  const total = parseFloat((document.getElementById('subtotal').textContent||'0').replace(/,/g,''))||0;
+  const method = document.getElementById('paymentMethod').value;
+  let ref = '';
+  if(method==='cash'){
+    const cash = parseFloat(document.getElementById('cashAmount').value)||0; if(cash < total) return alert('Insufficient cash'); ref = `Cash ₱${fmt(cash)} | Change ₱${fmt(cash-total)}`;
+  } else if(method==='gcash'){
+    const gc = document.getElementById('gcashRef').value.trim(); if(!gc) return alert('Enter GCash Reference #'); ref = `GCash Ref ${gc}`;
+  } else if(method==='rfid'){
+    const id = document.getElementById('rfidPayId').value.trim(); if(!id) return alert('Enter RFID'); const wallets = get(LS.wallets); const w = wallets.find(x=>x.rfid===id); if(!w) return alert('RFID not registered'); if((w.balance||0) < total) return alert('Insufficient wallet balance'); const prev = w.balance||0; w.balance = Number((w.balance||0) - total); set(LS.wallets, wallets); // wallet tx
+    const wtx = get(LS.walletTx); wtx.unshift({type:'deduct', rfid:id, by:currentUser.username, amount:total, when:new Date().toLocaleString(), note:`Purchase # auto-deduct`}); set(LS.walletTx, wtx); ref = `RFID ${id} | Prev ₱${fmt(prev)} → ₱${fmt(w.balance)}`; renderWallets(); }
+
+  // save sale
+  let rc = parseInt(localStorage.getItem(LS.receipt)) || 1000; const orderId = rc; rc++; localStorage.setItem(LS.receipt, String(rc));
+  const sale = { id:orderId, date:new Date().toLocaleString(), user:currentUser.username, payment:method, total:total, ref:ref, cart:JSON.parse(JSON.stringify(cart)) };
+  const sales = get(LS.sales); sales.push(sale); set(LS.sales, sales);
+
+  // receipt
+  lastReceiptHTML = generateReceiptHTML(sale,false);
+  renderSaleReceipt(sale);
+  printHTMLInWindow(lastReceiptHTML);
+
+  // auto-clear for next transaction (no confirm)
+  resetOrder(false);
+  loadSales(); refreshDashboards();
+}
+
+/* ========== Receipt generation/printing ========= */
+function headerBlockHTML(){
+  const o = org();
+  const logo = o.logo ? `<div class='center'><img src='${o.logo}' style='height:44px;object-fit:contain;display:block;margin:0 auto' /></div>` : '';
+  return `${logo}<h2 style='margin:4px 0;font-size:14px;text-align:center'>${o.name||'JTHMAP SMU Chapter'}</h2><div class='center small' style='line-height:1.1;text-align:center'>${o.address||''}${o.address?'<br>':''}${o.fb||''}</div><div style='margin-top:6px;text-align:center;font-weight:bold;font-size:11px'>OFFICIAL ORGANIZATION ACKNOWLEDGEMENT RECEIPT</div><div class='hr'></div>`;
+}
+function generateReceiptHTML(sale, isDuplicate){
+  const head = headerBlockHTML();
+  const meta = `<div style='font-size:8px;display:flex;justify-content:space-between'><span>Receipt #: <b>${sale.id}</b></span><span>${sale.date}</span></div><div style='font-size:9px;text-align:left'>Cashier: ${sale.user}</div><div class='hr'></div>`; // date/time font-size 8
+  const items = sale.cart.map(c=>`<div style='text-align:left;font-size:12px'>${c.qty} × ${c.name}<span style='float:right'>₱${fmt(c.qty*c.price)}</span></div>`).join('');
+  const total = `<div class='hr'></div><div style='text-align:left;font-size:13px'><b>Total</b><span style='float:right'><b>₱${fmt(sale.total)}</b></span></div>`;
+  const pay = `<div class='hr'></div><div style='font-size:9px'>Payment: ${sale.payment?.toUpperCase()} ${sale.ref?'- '+sale.ref:''}</div>`;
+  const dup = isDuplicate?`<div class='center status-duplicate' style='margin-top:6px;font-weight:800'>DUPLICATE COPY</div>`:'';
+  const foot = `<div class='hr'></div><div class='center' style='margin-top:6px'>Full Name: _____________________</div><div class='center'>Signature: _______________________</div><div class='center' style='margin-top:6px'><b>Thank you ka-HTM!</b></div>`;
+  return `<div style='width:100%'>${head}${dup}${meta}${items}${total}${pay}${foot}</div>`;
+}
+function renderSaleReceipt(sale){ const el=document.getElementById('receiptPreview'); el.innerHTML = generateReceiptHTML(sale,false); el.style.display='block'; }
+function printHTMLInWindow(inner){ 
+  const o = org(); 
+  const paper = (o.paper==='80mm' ? '80mm' : '58mm'); 
+  const w = window.open('','','width=420,height=640'); 
+  const style = `<style>
+    @page{size:${paper} auto;margin:2mm}
+    body{font-family:monospace;padding:4px;margin:0;line-height:1.2;color:#000}
+    h2{font-size:12px;text-align:center;margin:4px 0;font-weight:bold}
+    .hr{border-top:1px dashed #000;margin:4px 0;height:1px}
+    .center{text-align:center}
+    .small{font-size:9px}
+    div{margin:2px 0}
+    table{width:100%;border-collapse:collapse}
+    td{padding:1px 2px;font-size:10px;border:none}
+    .total-row{font-weight:bold;border-top:1px dashed #000;padding-top:2px}
+    .status-duplicate{font-weight:bold;text-align:center;margin:6px 0}
+  </style>`; 
+  w.document.write(`<!doctype html><html><head><meta charset='utf-8'>${style}</head><body><div class='printable'>${inner}</div></body></html>`); 
+  w.document.close(); 
+  w.focus(); 
+  w.print(); 
+  try{w.close();}catch(e){} 
+}
+
+/* Reprint with admin validation if cashier */
+function secureReprint(id){ const sale = get(LS.sales).find(s=>s.id==id); if(!sale) return alert('Not found'); if(currentUser.role==='admin'){ const html = generateReceiptHTML(sale,true); printHTMLInWindow(html); return; } const u = prompt('Admin username:'); const p = prompt('Admin password:'); const admin = get(LS.users).find(x=>x.username===u && x.password===p && x.role==='admin'); if(admin){ const html = generateReceiptHTML(sale,true); printHTMLInWindow(html); const logs = get(LS.reprints); logs.unshift({saleId:id, askedBy:currentUser.username, adminUsed:admin.username, when:new Date().toLocaleString()}); set(LS.reprints,logs); } else alert('Invalid admin credentials'); }
+
+/* ========== Sales listing, CSV export ========== */
+function inDateRange(dtStr, from, to){ const d=new Date(dtStr); if(from && d < new Date(from)) return false; if(to){ const t=new Date(to); t.setHours(23,59,59,999); if(d>t) return false } return true; }
+function loadSales(){ const tbody=document.querySelector('#salesTable tbody'); if(!tbody) return; tbody.innerHTML=''; const all = get(LS.sales); const from=document.getElementById('salesFrom').value, to=document.getElementById('salesTo').value; let list = all.filter(s=>inDateRange(s.date,from,to)); if(currentUser.role==='cashier') list = list.filter(s=>s.user===currentUser.username); list.forEach(s=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${s.id}</td><td>${s.date}</td><td>${s.user}</td><td>${s.payment}</td><td>₱${fmt(s.total)}</td><td>${s.ref||''}</td><td><button class="btn ghost" onclick="secureReprint(${s.id})">Reprint</button></td>`; tbody.appendChild(tr); }); const tbody2 = document.querySelector('#salesTableSmall tbody'); if(tbody2){ tbody2.innerHTML=''; const recent = (currentUser.role==='admin' ? all : all.filter(s=>s.user===currentUser.username)).slice(-6).reverse(); recent.forEach(s=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${s.id}</td><td>${s.date.split(',')[0]}</td><td>${s.user}</td><td>₱${fmt(s.total)}</td>`; tbody2.appendChild(tr); }); } }
+function exportSalesCSV(){ const all = get(LS.sales); const from=document.getElementById('salesFrom').value, to=document.getElementById('salesTo').value; let list = all.filter(s=>inDateRange(s.date,from,to)); if(currentUser.role==='cashier') list = list.filter(s=>s.user===currentUser.username); const rows=[['Receipt#','Date','Cashier','Method','Total','Ref']]; list.forEach(s=>rows.push([s.id,s.date,s.user,s.payment,s.total,s.ref||''])); const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='sales.csv'; a.click(); }
+
+/* ========== Wallets: register, top-up, balance tx log ========== */
+function renderWallets(){ const body=document.getElementById('walletTableBody'); if(!body) return; body.innerHTML=''; const ws = get(LS.wallets); ws.forEach((w,i)=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${i+1}</td><td>${w.rfid}</td><td>${w.name}</td><td>₱${fmt(w.balance||0)}</td><td>${currentUser.role==='admin'?`<button class=\"btn ghost\" onclick=\"editWallet(${i})\">Edit</button> <button class=\"btn danger\" onclick=\"delWallet('${w.rfid}')\">Delete</button>`:'<span class="muted">view</span>'}</td>`; body.appendChild(tr); }); }
+function addOrUpdateWallet(r,n,b){ const ws = get(LS.wallets); const idx = ws.findIndex(x=>x.rfid===r); if(idx>=0){ ws[idx].name=n; ws[idx].balance=b; } else ws.push({rfid:r,name:n,balance:b}); set(LS.wallets, ws); renderWallets(); }
+function delWallet(r){ if(currentUser.role!=='admin') return alert('Admins only'); const ws=get(LS.wallets); const i=ws.findIndex(x=>x.rfid===r); if(i>=0) ws.splice(i,1); set(LS.wallets,ws); renderWallets(); }
+function editWallet(i){ if(currentUser.role!=='admin') return alert('Admins only'); const ws=get(LS.wallets); const n=prompt('Name', ws[i].name); if(n===null) return; const b=parseFloat(prompt('Balance', ws[i].balance))||0; ws[i].name=n; ws[i].balance=b; set(LS.wallets,ws); renderWallets(); }
+
+/* top-up UI */
+function lookupTopupMember(){ const id=document.getElementById('topRFID').value.trim(); const w=get(LS.wallets).find(x=>x.rfid===id); document.getElementById('topUserBox').textContent = w? `${w.name} — ₱${fmt(w.balance||0)}` : (id? 'New RFID - will be auto-registered':'—'); }
+function setTopup(v){ document.getElementById('topManual').value = v; pendingTopup = v; }
+function commitTopup(){ 
+  const id=document.getElementById('topRFID').value.trim(); 
+  if(!id) return alert('Enter RFID'); 
+  
+  const ws = get(LS.wallets); 
+  let idx = ws.findIndex(x=>x.rfid===id); 
+  
+  // Auto-register new RFID if not found
+  if(idx<0) {
+    const defaultName = `Customer - ${id}`;
+    ws.push({rfid:id, name:defaultName, balance:0});
+    set(LS.wallets, ws);
+    idx = ws.length - 1;
+  }
+  
+  const manual = parseFloat(document.getElementById('topManual').value); 
+  const amt = (!isNaN(manual) && manual>0) ? manual : pendingTopup; 
+  if(!amt || amt<=0) return alert('Select top-up amount'); 
+  
+  const prev = ws[idx].balance||0; 
+  ws[idx].balance = Number(prev + amt); 
+  set(LS.wallets,ws); 
+  
+  const wtx = get(LS.walletTx); 
+  wtx.unshift({type:'topup', rfid:id, by:currentUser.username, amount:amt, when:new Date().toLocaleString(), prev, next:ws[idx].balance}); 
+  set(LS.walletTx,wtx); 
+  
+  let rc=parseInt(localStorage.getItem(LS.receipt))||1000; 
+  const rid=rc; 
+  rc++; 
+  localStorage.setItem(LS.receipt,String(rc)); 
+  
+  const pay = document.getElementById('topMethod')?.value || 'cash'; 
+  const rec = { id:rid, date:new Date().toLocaleString(), user:currentUser.username, payment:pay, ref:'', rfid:id, name:ws[idx].name, prev, amount:amt, next: ws[idx].balance }; 
+  
+  renderTopupReceipt(rec); 
+  printHTMLInWindow(generateTopupReceiptHTML(rec,false)); 
+  
+  pendingTopup = null; 
+  document.getElementById('topManual').value=''; 
+  document.getElementById('topRFID').value=''; 
+  document.getElementById('topUserBox').textContent='—'; 
+  renderWallets(); 
+}
+function generateTopupReceiptHTML(rec, duplicate){ const head = headerBlockHTML(); const meta = `<div style='font-size:8px;display:flex;justify-content:space-between'><span>Receipt #: <b>${rec.id}</b></span><span>${rec.date}</span></div><div style='font-size:9px'>Cashier: ${rec.user}</div><div class='hr'></div>`; const body = `<div style='text-align:left'>RFID #: <b>${rec.rfid}</b></div><div style='text-align:left'>Name: ${rec.name}</div><div style='text-align:left'>Previous Balance:<span style='float:right'>₱${fmt(rec.prev)}</span></div><div style='text-align:left'>Top-up Amount:<span style='float:right'>₱${fmt(rec.amount)}</span></div><div class='hr'></div><div style='text-align:left'><b>New Balance</b><span style='float:right'><b>₱${fmt(rec.next)}</b></span></div>`; const pay = `<div class='hr'></div><div style='font-size:9px'>Payment: ${rec.payment?.toUpperCase()} ${rec.ref?'- '+rec.ref:''}</div>`; const dup = duplicate?`<div class='center status-duplicate'>DUPLICATE COPY</div>`:''; const foot = `<div class='hr'></div><div class='center'>Full Name: _____________________</div><div class='center'>Signature: _______________________</div><div class='center' style='margin-top:6px'><b>Thank you ka-HTM!</b></div>`; return `${head}${dup}${meta}${body}${pay}${foot}`; }
+function renderTopupReceipt(rec){ const el=document.getElementById('topupReceipt'); if(!el) return; el.innerHTML = generateTopupReceiptHTML(rec,false); el.style.display='block'; }
+
+/* balance check UI */
+function renderBalanceCheck(){ const id=document.getElementById('checkRFID').value.trim(); const w = get(LS.wallets).find(x=>x.rfid===id); document.getElementById('balanceInfo').textContent = w? `${w.name} — ₱${fmt(w.balance||0)}` : 'Not registered'; const txs = get(LS.walletTx).filter(t=>t.rfid===id).slice(0,5).map(t=>`${t.when} — ${t.type.toUpperCase()} ₱${fmt(t.amount)} by ${t.by}`); document.getElementById('walletTxs').textContent = txs.length? txs.join('\n') : 'No transactions'; }
+
+/* register wallet from Wallet tab */
+function registerWalletPanel(){ const r=document.getElementById('regRFID').value.trim(); const n=document.getElementById('regName').value.trim(); const b=parseFloat(document.getElementById('regBal').value)||0; if(!r||!n) return alert('RFID and Name required'); addOrUpdateWallet(r,n,b); document.getElementById('regRFID').value=''; document.getElementById('regName').value=''; document.getElementById('regBal').value=''; alert('Registered/Updated'); }
+
+/* ========== Dashboard refresh ========== */
+function refreshDashboards(){ 
+  const sales = get(LS.sales); 
+  const today = new Date().toLocaleDateString(); 
+  let total=0,count=0,prod={}; 
+  sales.forEach(s=>{ 
+    if(s.date.includes(today)){ 
+      total+=s.total; 
+      count++; 
+      s.cart?.forEach(c=>prod[c.name]=(prod[c.name]||0)+c.qty) 
+    }
+  }); 
+  
+  // Update admin dashboard elements
+  const totalSalesToday = document.getElementById('totalSalesToday');
+  if(totalSalesToday) totalSalesToday.textContent = fmt(total);
+  
+  const transactionCount = document.getElementById('transactionCount');
+  if(transactionCount) transactionCount.textContent = count;
+  
+  // Update cashier dashboard elements  
+  const totalSalesTodayC = document.getElementById('totalSalesTodayC');
+  if(totalSalesTodayC) totalSalesTodayC.textContent = fmt(total);
+  
+  const transactionCountC = document.getElementById('transactionCountC');
+  if(transactionCountC) transactionCountC.textContent = count;
+  
+  const top = Object.entries(prod).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', '); 
+  const topProducts = document.getElementById('topProducts');
+  if(topProducts) topProducts.textContent = top||'N/A';
+  
+  const topProductsC = document.getElementById('topProductsC');
+  if(topProductsC) topProductsC.textContent = top||'N/A';
+  
+  const logs = get(LS.logins); 
+  const loginLog = document.getElementById('loginLog');
+  if(loginLog) loginLog.innerHTML = logs.slice(0,8).map(l=>`<div>${l.at} — <b>${l.user}</b> (${l.role})</div>`).join('')||'—';
+}
+
+/* ========== Show panels, init ========= */
+function showPanel(id){ 
+  // Remove active class from all panels and nav buttons
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active')); 
+  document.querySelectorAll('nav button[data-panel]').forEach(b=>b.classList.remove('active'));
+  
+  // Show selected panel
+  document.getElementById(id).classList.add('active'); 
+  
+  // Add active class to corresponding nav button
+  const navBtn = document.querySelector(`nav button[data-panel="${id}"]`);
+  if(navBtn) navBtn.classList.add('active');
+  
+  // Panel-specific initialization
+  if(id==='posPanel'){ renderPOSProducts(); renderCart(); } 
+  if(id==='salesPanel') loadSales(); 
+  if(id==='productsPanel') renderProducts(); 
+  if(id==='walletPanel'){ renderWallets(); renderBalanceCheck(); } 
+  if(id==='settingsPanel') { preloadOrg(); renderUsers(); } 
+  if(id==='adminDashboard' || id==='cashierDashboard') refreshDashboards(); 
+}
+
+function preloadOrg(){ const o = org(); document.getElementById('orgName').value=o.name||''; document.getElementById('orgAddress').value=o.address||''; document.getElementById('orgFB').value=o.fb||''; document.getElementById('paperSize').value=o.paper||'58mm'; }
+
+/* ========== Initial load ========== */
+document.addEventListener('DOMContentLoaded', ()=>{ 
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active')); 
+  document.getElementById('loginPanel').classList.add('active'); 
+  applyHeaderLogo(); 
+  if(!get(LS.products) || get(LS.products).length===0) set(LS.products, [{name:'Sample Coffee',price:50},{name:'Sample Snack',price:35}]); 
+  renderProducts(); 
+  renderPOSProducts(); 
+  renderWallets(); 
+});
+</script>
+</body>
+</html>
